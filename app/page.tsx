@@ -2,11 +2,6 @@
 
 import { useState } from "react";
 
-type Result = {
-  resume?: string;
-  coverLetter?: string;
-};
-
 export default function Home() {
   const [jobUrl, setJobUrl] = useState("");
   const [role, setRole] = useState("");
@@ -15,7 +10,7 @@ export default function Home() {
   const [skills, setSkills] = useState("");
   const [resumeFileName, setResumeFileName] = useState("");
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<Result | null>(null);
+  const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
 
   const handleFileChange = async (
@@ -38,7 +33,7 @@ export default function Home() {
     event.preventDefault();
     setLoading(true);
     setError("");
-    setResult(null);
+    setSuccess(false);
 
     try {
       const response = await fetch("/api/generate", {
@@ -57,11 +52,32 @@ export default function Home() {
       });
 
       if (!response.ok) {
-        throw new Error("Failed to generate content.");
+        const errorData = await response.json();
+        throw new Error(
+          errorData.error || "Failed to generate content. Check that your OPENAI_API_KEY is set."
+        );
       }
 
-      const data = await response.json();
-      setResult(data);
+      // Get the Word document blob
+      const blob = await response.blob();
+
+      // Create a download link
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `resume-cover-letter-${role.replace(/\s+/g, "-").toLowerCase()}.docx`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+
+      setSuccess(true);
+      setJobUrl("");
+      setRole("");
+      setLinkedin("");
+      setResumeText("");
+      setSkills("");
+      setResumeFileName("");
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Unexpected error occurred."
@@ -176,8 +192,7 @@ export default function Home() {
 
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-slate-500">
-              This demo uses a placeholder API response. Connect a real AI backend
-              to generate polished copy.
+              AI-powered content tailored to pass ATS scanners. Generated files download automatically.
             </p>
             <button
               type="submit"
@@ -195,25 +210,9 @@ export default function Home() {
           </div>
         ) : null}
 
-        {result ? (
-          <div className="mt-10 space-y-8">
-            <section className="rounded-3xl border border-slate-200 bg-slate-50 p-6">
-              <h2 className="text-lg font-semibold text-slate-900">
-                Generated Resume Summary
-              </h2>
-              <pre className="mt-4 whitespace-pre-wrap text-sm leading-6 text-slate-700">
-                {result.resume}
-              </pre>
-            </section>
-
-            <section className="rounded-3xl border border-slate-200 bg-slate-50 p-6">
-              <h2 className="text-lg font-semibold text-slate-900">
-                Generated Cover Letter
-              </h2>
-              <pre className="mt-4 whitespace-pre-wrap text-sm leading-6 text-slate-700">
-                {result.coverLetter}
-              </pre>
-            </section>
+        {success ? (
+          <div className="mt-8 rounded-3xl border border-green-200 bg-green-50 p-5 text-sm text-green-700">
+            ✓ Success! Your resume and cover letter have been generated and downloaded as a Word document.
           </div>
         ) : null}
       </div>
